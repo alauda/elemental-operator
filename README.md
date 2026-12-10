@@ -29,4 +29,19 @@ This branch expects the Elemental HTTP endpoint to be configured explicitly inst
 - `--system-agent-shared-auth-read-only` leaves the shared ServiceAccount, token, Role, and RoleBinding to an external synchronizer such as `etcd-sync`. With split auth enabled the Global-local identity and Role are still reconciled; otherwise the single legacy shared bundle is only validated.
 - `--seedimage-image-pull-secrets` accepts a comma-separated list of image pull secret names. The operator trims empty entries, removes duplicates, and propagates the resulting secrets to SeedImage builder Pods.
 
+### Baremetal Global installation
+
+For a new Baremetal Global installation, enable the split between the DR-synchronized shared identity and the Global-local identity in the Baremetal provider chart:
+
+```yaml
+elemental:
+  systemAgent:
+    authMode: shared
+    splitAuthEnabled: true
+```
+
+Set `baremetal.cluster.io/system-agent-auth-scope: global` on every Global `MachineRegistration` before the first host registers. Global hosts then use `baremetal-global-system-agent`, while registrations without the annotation use the shared `baremetal-system-agent` identity. Do not use the `registration` auth mode for this setup.
+
+Do not enable `splitAuthEnabled` on an existing installation. Existing Global hosts still hold the shared token, while enabling the split moves their plan permissions to the Global-local Role and prevents those hosts from reading their own plans. Keep existing installations on the legacy shared identity unless the hosts are re-registered with the new scope.
+
 Machine inventories with no network configurator, or with `spec.network.configurator: none`, are marked with `NetworkConfigReady=True` directly because no IPAM reconciliation is required. Inventories that use another configurator keep waiting for the normal network reconciliation flow.
